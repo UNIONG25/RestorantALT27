@@ -71,6 +71,8 @@
     pagarPedido: (id, caja_id) => req('/api/pedidos/'+id+'/pagar', { method:'POST', body: JSON.stringify({caja_id}), admin:true }),
     getCajas: () => req('/api/cajas'),
     addCaja: (d) => req('/api/cajas', { method:'POST', body: JSON.stringify(d), admin:true }),
+    saveGithubConfig: (d) => req('/api/save-github-config', { method:'POST', body: JSON.stringify(d), admin:true }),
+    networkInfo: () => req('/api/network-info', { admin:true }),
     facturaPdfUrl: (pedidoId) => SERVER + '/api/facturas/' + pedidoId + '/pdf',
   };
 })();

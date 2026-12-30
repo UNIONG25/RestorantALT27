@@ -139,10 +139,22 @@
         <p class="muted" style="margin-top:8px">Nota: el PIN real del servidor se configura en <code>server/.env</code> (ADMIN_PIN). El PIN local se usa para autorizar acciones desde este panel.</p>
       </div>
       <div class="card">
-        <strong>Conexión / Túnel</strong>
-        <p class="muted">Para acceso por internet, crea un túnel al puerto 5000 y pega aquí la URL HTTPS. Para WiFi local (sin internet), usa la IP local de esta PC.</p>
-        <input id="cfgServer" placeholder="https://xxxxx.trycloudflare.com" />
-        <div class="row" style="margin-top:8px"><button class="btn btn-blue" onclick="saveServer()">Guardar servidor</button></div>
+        <strong>Opciones de conexión (fácil)</strong>
+        <p class="muted">No necesitas configurar red. El sistema detecta la LAN automáticamente.</p>
+        <div class="row" style="margin:8px 0">
+          <button class="btn btn-green" onclick="useAutoServer()">Automático</button>
+          <button class="btn btn-gray" onclick="useLanServer()">Usar LAN detectada</button>
+        </div>
+        <p class="muted" id="lanInfo" style="margin-top:8px"></p>
+        <label>URL web pública (solo si usarás GitHub Pages / web propia)</label>
+        <input id="cfgPublicClient" placeholder="https://tuusuario.github.io/turepo/cliente/" />
+        <label>URL servidor/túnel (solo si usarás internet fuera de la WiFi)</label>
+        <input id="cfgServer" placeholder="(opcional) https://xxxxx.trycloudflare.com" />
+        <div class="row" style="margin-top:8px">
+          <button class="btn btn-blue" onclick="saveGithubConfig()">Guardar y preparar para GitHub</button>
+          <button class="btn btn-gray" onclick="saveServer()">Guardar solo servidor</button>
+        </div>
+        <div id="netMsg" class="ok"></div>
       </div>
     </div>
   </div>
@@ -174,8 +186,12 @@
     async function bootstrap(){
       $('srvLabel').textContent = API.SERVER;
       $('serverUrl').value = API.SERVER;
-      $('cfgServer').value = API.SERVER;
+      $('cfgServer').value = localStorage.getItem('menuqr_server_url') || (cfg.public_server_url || '');
+      if($('cfgPublicClient')) $('cfgPublicClient').value = cfg.public_client_url || (window.MENUQR_CONFIG||{}).PUBLIC_CLIENT_URL || '';
+      try { const h = await API.health(); if(h.lan_url){ const el=$('lanInfo'); if(el) el.textContent = 'LAN detectada: ' + h.lan_url + ' (celulares por WiFi, autom?tico)'; window.__LAN_URL = h.lan_url; } } catch(e) {}
       await reloadAll();
+      // re-render QR con LAN ya detectada
+      renderMesas();
       setInterval(tick, 4000);
     }
 
@@ -198,7 +214,8 @@
       $('cfgName').value = cfg.biz_name||''; $('cfgRate').value = cfg.rate||60; $('cfgBanco').value=cfg.pm_banco||''; $('cfgTel').value=cfg.pm_telefono||''; $('cfgCi').value=cfg.pm_ci||'';
       $('cfgPinLocal').value = API.getPin();
       const cfgPub = (window.MENUQR_CONFIG||{}).PUBLIC_CLIENT_URL || cfg.public_client_url || '';
-      const base = localStorage.getItem('menuqr_qr_base') || cfgPub || (API.SERVER + '/cliente');
+      const detectedLan = window.__LAN_URL || (API.SERVER && !/localhost|127\.0\.0\.1/.test(API.SERVER) ? API.SERVER : '');
+      const base = localStorage.getItem('menuqr_qr_base') || cfgPub || (detectedLan ? (detectedLan + '/cliente') : (API.SERVER + '/cliente'));
       $('qrBase').value = base;
       window.__PUBLIC_SERVER_URL = (window.MENUQR_CONFIG||{}).SERVER_URL || cfg.public_server_url || '';
       renderCajas(); renderCocina(); renderCaja(); renderMesas(); renderMenu();
@@ -315,8 +332,21 @@
         $('cfgMsg').textContent='Guardado.'; await reloadAll();
       }catch(e){ alert(e.message); }
     }
-    function saveServer(){ const u=$('cfgServer').value.trim(); if(u) API.setServer(u); }
+    function saveServer(){ const u=$('cfgServer').value.trim(); if(u) API.setServer(u); else { localStorage.removeItem('menuqr_server_url'); location.reload(); } }
+    async function useAutoServer(){ localStorage.removeItem('menuqr_server_url'); location.reload(); }
+    async function useLanServer(){ try{ const h = await API.health(); if(h && h.lan_url){ API.setServer(h.lan_url); } else { alert('No se detect? LAN.'); } }catch(e){ alert('No se detect? LAN: '+e.message); } }
 
+    async function saveGithubConfig(){
+      try{
+        const r = await API.saveGithubConfig({
+          public_client_url: (document.getElementById('cfgPublicClient')?document.getElementById('cfgPublicClient').value.trim():''),
+          public_server_url: (document.getElementById('cfgServer')?document.getElementById('cfgServer').value.trim():'')
+        });
+        const msg=document.getElementById('netMsg'); if(msg) msg.textContent='Listo. Configuración guardada. Ya puedes subir la carpeta docs/ a GitHub.';
+        if(r && r.lan_url) window.__LAN_URL = r.lan_url;
+        await reloadAll();
+      }catch(e){ alert(e.message); }
+    }
     async function loadPedidos(){ try{ pedidos = await API.getPedidos(); renderCocina(); renderCaja(); }catch(e){ console.error(e); } }
 
     // boot
