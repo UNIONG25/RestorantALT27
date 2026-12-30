@@ -1,0 +1,255 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#f97316" />
+  <title>MenúQR - Cliente</title>
+  <style>
+    :root{--bg:#0f172a;--card:#1e293b;--accent:#f97316;--green:#22c55e;--blue:#38bdf8;--text:#f8fafc;--muted:#94a3b8;--border:#334155}
+    *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif}
+    body{background:var(--bg);color:var(--text);padding-bottom:110px}
+    header{position:sticky;top:0;z-index:20;background:#0f172a;border-bottom:1px solid var(--border);padding:12px 16px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+    .brand h1{font-size:1.1rem}.brand span{font-size:.78rem;color:var(--accent);font-weight:700}
+    .badge{background:var(--card);border:1px solid var(--border);padding:4px 9px;border-radius:999px;font-size:.72rem;color:var(--muted)}
+    .container{max-width:760px;margin:0 auto;padding:12px 16px}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:10px}
+    .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    input,select,textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:#fff;font-size:.94rem}
+    label{display:block;font-size:.8rem;color:var(--muted);margin:8px 0 4px}
+    .cats{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:12px}
+    .cat-btn{flex:0 0 auto;padding:8px 14px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--muted);font-size:.84rem;font-weight:700;cursor:pointer}
+    .cat-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+    .grid{display:grid;gap:10px}
+    .item{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:13px;display:flex;justify-content:space-between;gap:12px;align-items:center}
+    .item h3{font-size:.98rem;margin-bottom:3px}.item p{font-size:.8rem;color:var(--muted);margin-bottom:6px}
+    .price{color:var(--green);font-weight:800}.bs{color:var(--muted);font-size:.78rem;margin-left:6px}
+    .btn{padding:10px 14px;border:none;border-radius:10px;font-weight:800;cursor:pointer}
+    .btn-main{background:var(--accent);color:#fff}.btn-green{background:var(--green);color:#052e16}.btn-gray{background:#334155;color:#fff}
+    .qty{display:flex;align-items:center;gap:8px}
+    .circle{width:34px;height:34px;border-radius:10px;border:none;background:var(--accent);color:#fff;font-size:1.1rem;font-weight:800;cursor:pointer}
+    .circle.minus{background:#334155}
+    .bar{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);width:calc(100% - 28px);max-width:728px;background:var(--accent);color:#fff;border-radius:16px;padding:13px 18px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;z-index:30;box-shadow:0 10px 24px rgba(0,0,0,.4)}
+    .hidden{display:none!important}
+    .modal{position:fixed;inset:0;background:rgba(0,0,0,.82);display:none;align-items:flex-end;justify-content:center;z-index:50}
+    .modal.open{display:flex}.modal.center{align-items:center;padding:18px}
+    .sheet{background:var(--card);width:100%;max-width:620px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:20px;border-top:1px solid var(--border)}
+    .sheet.rounded{border-radius:18px;border:1px solid var(--border)}
+    .cart-row{display:flex;justify-content:space-between;gap:8px;background:var(--bg);padding:10px 12px;border-radius:10px;margin-bottom:8px;font-size:.88rem}
+    .total{margin:12px 0;padding:12px;border-radius:12px;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.4);display:flex;justify-content:space-between}
+    .muted{color:var(--muted);font-size:.84rem}
+    .err{color:#fca5a5;font-size:.84rem;margin-top:8px}
+    .ok{color:#86efac;font-size:.84rem;margin-top:8px}
+    .toplink{color:#93c5fd;font-size:.8rem;text-decoration:none}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1 id="bizName">MenúQR</h1>
+      <span id="mesaLabel">Cargando mesa...</span>
+    </div>
+    <div style="text-align:right">
+      <div class="badge">Tasa: <strong id="rateVal">0.00</strong> Bs/$</div>
+      <div style="margin-top:4px"><a class="toplink" href="#" id="changeServerLink">Servidor</a></div>
+    </div>
+  </header>
+
+  <div class="container">
+    <div id="status" class="card muted">Conectando con el servidor...</div>
+
+    <div id="menuArea" class="hidden">
+      <input id="search" placeholder="Buscar producto..." oninput="renderMenu()" />
+      <div id="cats" class="cats"></div>
+      <div id="menu" class="grid"></div>
+    </div>
+  </div>
+
+  <div id="bar" class="bar hidden" onclick="openCart()">
+    <div><strong id="barCount">0</strong><div class="muted" style="color:#fff;opacity:.9">Ver pedido</div></div>
+    <div style="text-align:right"><strong id="barTotalUsd">$0.00</strong><div id="barTotalBs" style="font-size:.8rem">0.00 Bs</div></div>
+  </div>
+
+  <div id="idModal" class="modal center open">
+    <div class="sheet rounded">
+      <h2 id="idTitle">Bienvenido</h2>
+      <p class="muted" id="idDesc" style="margin-top:6px">Ingresa tu nombre para continuar.</p>
+      <label>Tu nombre</label>
+      <input id="nameInput" placeholder="Ej: María" />
+      <div id="mesaSelectWrap" class="hidden">
+        <label>Mesa</label>
+        <select id="mesaSelect"></select>
+      </div>
+      <div id="idErr" class="err"></div>
+      <button class="btn btn-green" style="width:100%;margin-top:10px" onclick="confirmIdentity()">Entrar al menú</button>
+    </div>
+  </div>
+
+  <div id="cartModal" class="modal">
+    <div class="sheet">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <h2>Tu pedido</h2>
+        <button class="btn btn-gray" onclick="closeCart()">Cerrar</button>
+      </div>
+      <div id="cartList"></div>
+      <div class="total"><span>Total</span><div style="text-align:right"><strong id="mUsd" style="color:#22c55e">$0.00</strong><div id="mBs" class="muted">0.00 Bs</div></div></div>
+      <label>Notas para cocina</label>
+      <textarea id="notes" rows="2" placeholder="Sin cebolla, etc."></textarea>
+      <label>Método de pago</label>
+      <select id="payMethod" onchange="togglePm()">
+        <option value="caja">Pago en caja (efectivo/punto)</option>
+        <option value="pago_movil">Pago móvil (reportar referencia)</option>
+      </select>
+      <div id="pmBox" class="card hidden" style="margin-top:8px">
+        <div class="muted" id="pmInfo"></div>
+        <label>Referencia</label><input id="pmRef" placeholder="Últimos dígitos / referencia" />
+        <label>Banco desde donde pagaste</label><input id="pmBank" placeholder="Opcional" />
+        <label>Teléfono emisor</label><input id="pmPhone" placeholder="Opcional" />
+      </div>
+      <div id="cartErr" class="err"></div>
+      <div id="cartOk" class="ok"></div>
+      <button class="btn btn-main" style="width:100%;margin-top:10px" onclick="submitOrder()">Enviar pedido</button>
+    </div>
+  </div>
+
+  <script src="../shared/config.js"></script>
+  <script src="../shared/api.js"></script>
+  <script>
+    let cfg={}, categorias=[], productos=[], mesas=[], activeCat='Todas', cart={}, mesa=null;
+    const params = new URLSearchParams(location.search);
+    const mesaParam = params.get('mesa');
+    const tokenParam = params.get('t');
+
+    function $(id){return document.getElementById(id)}
+    function money(n){return '$'+Number(n||0).toFixed(2)}
+    function bs(n){return (Number(n||0)*Number(cfg.rate||0)).toFixed(2)+' Bs'}
+
+    async function init(){
+      try{
+        await API.health();
+        [cfg, categorias, productos, mesas] = await Promise.all([API.getConfig(), API.getCategorias(), API.getProductos(), API.getMesas()]);
+        $('bizName').textContent = cfg.biz_name || 'MenúQR';
+        $('rateVal').textContent = Number(cfg.rate||0).toFixed(2);
+        $('status').classList.add('hidden');
+        $('menuArea').classList.remove('hidden');
+        setupMesa();
+        renderCats(); renderMenu();
+      }catch(e){
+        $('status').textContent = 'No se pudo conectar al servidor. Verifica que el servidor Python esté encendido en la PC. ('+e.message+')';
+      }
+    }
+
+    function setupMesa(){
+      if (mesaParam){
+        mesa = mesas.find(m=>m.id===mesaParam);
+        if(!mesa){ $('idDesc').textContent = 'La mesa del QR no existe. Pide ayuda al personal.'; return; }
+        $('idTitle').textContent = mesa.nombre;
+        $('idDesc').textContent = 'Escaneaste '+mesa.nombre+'. Ingresa tu nombre para hacer tu pedido.';
+        $('mesaLabel').textContent = mesa.nombre;
+      } else {
+        const sel = $('mesaSelect'); sel.innerHTML='';
+        mesas.forEach(m=>{ const o=document.createElement('option'); o.value=m.id; o.textContent=m.nombre; sel.appendChild(o); });
+        $('mesaSelectWrap').classList.remove('hidden');
+        $('idDesc').textContent = 'Selecciona tu mesa e ingresa tu nombre.';
+      }
+    }
+
+    function confirmIdentity(){
+      const name = $('nameInput').value.trim();
+      if(!name){ $('idErr').textContent='Escribe tu nombre.'; return; }
+      if(!mesa){ const id=$('mesaSelect').value; mesa = mesas.find(m=>m.id===id); }
+      if(!mesa){ $('idErr').textContent='Mesa no válida.'; return; }
+      localStorage.setItem('menuqr_name', name);
+      localStorage.setItem('menuqr_mesa', mesa.id);
+      $('mesaLabel').textContent = mesa.nombre + ' · ' + name;
+      $('idModal').classList.remove('open');
+      renderMenu(); updateBar();
+    }
+
+    function renderCats(){
+      const box = $('cats'); box.innerHTML='';
+      const names = ['Todas', ...categorias.map(c=>c.nombre)];
+      names.forEach(n=>{
+        const b=document.createElement('button'); b.className='cat-btn'+(n===activeCat?' active':''); b.textContent=n;
+        b.onclick=()=>{activeCat=n; renderCats(); renderMenu();};
+        box.appendChild(b);
+      });
+    }
+
+    function renderMenu(){
+      const q = $('search').value.toLowerCase().trim();
+      const box = $('menu'); box.innerHTML='';
+      const list = productos.filter(p=>{
+        if(!p.disponible) return false;
+        const catName = p.categoria_nombre || '';
+        if(activeCat!=='Todas' && catName!==activeCat) return false;
+        if(q && !(p.nombre+' '+(p.descripcion||'')+' '+catName).toLowerCase().includes(q)) return false;
+        return true;
+      });
+      if(!list.length){ box.innerHTML='<div class="card muted">No hay productos disponibles.</div>'; return; }
+      list.forEach(p=>{
+        const qty = cart[p.id]||0;
+        const el=document.createElement('div'); el.className='item';
+        el.innerHTML=`<div><h3>${escapeHtml(p.nombre)}</h3><p>${escapeHtml(p.descripcion||'')}</p><span class="price">${money(p.precio_usd)}</span><span class="bs">${bs(p.precio_usd)}</span></div>`;
+        const ctr=document.createElement('div'); ctr.className='qty';
+        if(qty>0){
+          const m=document.createElement('button'); m.className='circle minus'; m.textContent='-'; m.onclick=()=>{changeQty(p.id,-1)}; ctr.appendChild(m);
+          const s=document.createElement('span'); s.textContent=qty; ctr.appendChild(s);
+        }
+        const plus=document.createElement('button'); plus.className='circle'; plus.textContent='+'; plus.onclick=()=>{changeQty(p.id,1)}; ctr.appendChild(plus);
+        el.appendChild(ctr); box.appendChild(el);
+      });
+    }
+
+    function escapeHtml(s){ return String(s).replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+    function changeQty(id,delta){ const n=(cart[id]||0)+delta; if(n<=0) delete cart[id]; else cart[id]=n; renderMenu(); updateBar(); }
+    function cartRows(){
+      return Object.keys(cart).map(id=>{ const p=productos.find(x=>String(x.id)===String(id)); if(!p) return null; return {id:p.id,name:p.nombre,cat:p.categoria_nombre||'',price:Number(p.precio_usd),qty:cart[id],diner:localStorage.getItem('menuqr_name')||''}; }).filter(Boolean);
+    }
+    function totals(){ const rows=cartRows(); const total=rows.reduce((a,r)=>a+r.price*r.qty,0); const count=rows.reduce((a,r)=>a+r.qty,0); return {rows,total,count}; }
+    function updateBar(){ const t=totals(); $('bar').classList.toggle('hidden', t.count===0); $('barCount').textContent=t.count+' producto'+(t.count!==1?'s':''); $('barTotalUsd').textContent=money(t.total); $('barTotalBs').textContent=bs(t.total); }
+    function openCart(){
+      const t=totals(); const list=$('cartList'); list.innerHTML='';
+      if(!t.rows.length){ list.innerHTML='<div class="card muted">No has agregado productos.</div>'; }
+      t.rows.forEach(r=>{ const d=document.createElement('div'); d.className='cart-row'; d.innerHTML=`<span><strong>${r.qty}x</strong> ${escapeHtml(r.name)}</span><span>${money(r.price*r.qty)}</span>`; list.appendChild(d); });
+      $('mUsd').textContent=money(t.total); $('mBs').textContent=bs(t.total);
+      $('pmInfo').textContent = `Datos: ${cfg.pm_banco||'-'} | ${cfg.pm_telefono||'-'} | ${cfg.pm_ci||'-'} | Monto: ${bs(t.total)}`;
+      $('cartErr').textContent=''; $('cartOk').textContent='';
+      $('cartModal').classList.add('open');
+    }
+    function closeCart(){ $('cartModal').classList.remove('open'); }
+    function togglePm(){ $('pmBox').classList.toggle('hidden', $('payMethod').value!=='pago_movil'); }
+
+    async function submitOrder(){
+      $('cartErr').textContent=''; $('cartOk').textContent='';
+      const t=totals();
+      if(!t.rows.length){ $('cartErr').textContent='Agrega al menos un producto.'; return; }
+      if(!mesa){ $('cartErr').textContent='Mesa no válida.'; return; }
+      const metodo = $('payMethod').value;
+      const ref = $('pmRef').value.trim();
+      if(metodo==='pago_movil' && !ref){ $('cartErr').textContent='Ingresa la referencia del pago móvil.'; return; }
+      try{
+        const payload = {
+          mesa_id: mesa.id,
+          mesa_token: tokenParam || mesa.token_qr,
+          cliente_host: localStorage.getItem('menuqr_name')||'',
+          items: t.rows.map(r=>({id:r.id, qty:r.qty, diner:r.diner, cat:r.cat})),
+          notas: $('notes').value.trim(),
+          metodo_pago: metodo,
+          ref_pago_movil: ref,
+          banco_pago_movil: $('pmBank').value.trim(),
+          tel_pago_movil: $('pmPhone').value.trim(),
+        };
+        const res = await API.crearPedido(payload);
+        cart={}; renderMenu(); updateBar();
+        $('cartOk').textContent = 'Pedido #'+String(res.numero_orden).padStart(3,'0')+' enviado correctamente.';
+        $('notes').value=''; $('pmRef').value=''; $('pmBank').value=''; $('pmPhone').value='';
+        setTimeout(closeCart, 1200);
+      }catch(e){ $('cartErr').textContent = e.message; }
+    }
+
+    $('changeServerLink').onclick = (e)=>{ e.preventDefault(); const u = prompt('URL del servidor (ej: http://192.168.1.50:5000 o https://tunel)', API.SERVER); if(u) API.setServer(u); };
+    init();
+  </script>
+</body>
+</html>

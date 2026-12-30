@@ -1,0 +1,327 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#f97316" />
+  <title>MenúQR - Admin / Caja / Cocina</title>
+  <style>
+    :root{--bg:#0f172a;--card:#1e293b;--accent:#f97316;--green:#22c55e;--yellow:#eab308;--blue:#38bdf8;--red:#ef4444;--text:#f8fafc;--muted:#94a3b8;--border:#334155}
+    *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif}
+    body{background:var(--bg);color:var(--text);padding-bottom:40px}
+    header{background:var(--card);border-bottom:1px solid var(--border);padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+    .badge{background:rgba(34,197,94,.15);color:var(--green);border:1px solid rgba(34,197,94,.4);padding:4px 10px;border-radius:999px;font-size:.72rem;font-weight:800}
+    .container{max-width:1100px;margin:0 auto;padding:10px 14px}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px}
+    .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+    .tab{padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--muted);font-weight:700;cursor:pointer}
+    .tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+    .section{display:none}.section.active{display:block}
+    input,select,textarea{width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:#fff;font-size:.9rem}
+    label{display:block;font-size:.78rem;color:var(--muted);margin:8px 0 4px}
+    .btn{padding:8px 12px;border-radius:10px;border:none;font-weight:700;font-size:.82rem;cursor:pointer;color:#fff;background:var(--accent)}
+    .btn-green{background:var(--green);color:#052e16}.btn-blue{background:var(--blue);color:#082f49}.btn-red{background:var(--red)}.btn-gray{background:#334155}.btn-yellow{background:var(--yellow);color:#1c1917}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .muted{color:var(--muted);font-size:.84rem}
+    .pill{padding:3px 9px;border-radius:999px;font-size:.72rem;font-weight:800;background:rgba(249,115,22,.2);color:var(--accent)}
+    .pill.Pagado,.pill.Listo{background:rgba(34,197,94,.2);color:var(--green)} .pill.Por{background:rgba(56,189,248,.2);color:var(--blue)}
+    .qr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+    .qr-card{background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:14px;text-align:center}
+    .qr-card img{background:#fff;padding:8px;border-radius:10px;width:160px;height:160px;margin:8px auto;display:block}
+    table{width:100%;border-collapse:collapse} td,th{padding:8px;border-bottom:1px solid var(--border);text-align:left;font-size:.86rem}
+    .login{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px}
+    .login-box{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:24px;width:100%;max-width:360px;text-align:center}
+    .err{color:#fca5a5;font-size:.84rem;margin-top:8px}.ok{color:#86efac;font-size:.84rem;margin-top:8px}
+    @media(max-width:700px){.grid2{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div id="login" class="login">
+    <div class="login-box">
+      <h2>Panel Admin / Caja / Cocina</h2>
+      <p class="muted" style="margin:6px 0 10px">Ingresa el PIN de administrador del servidor.</p>
+      <input id="pin" type="password" placeholder="PIN" style="text-align:center;font-size:1.2rem" />
+      <label>URL del servidor (LAN o túnel)</label>
+      <input id="serverUrl" placeholder="http://192.168.1.50:5000" />
+      <div id="loginErr" class="err"></div>
+      <button class="btn" style="width:100%;margin-top:10px;padding:12px" onclick="doLogin()">Entrar</button>
+      <p class="muted" style="margin-top:10px">En la misma PC: usa el origen actual. En celular por WiFi: usa la IP de la PC.</p>
+    </div>
+  </div>
+
+  <header>
+    <div>
+      <h1 style="font-size:1.05rem">MenúQR Express Pro</h1>
+      <small id="hdrBiz" class="muted">Panel</small>
+    </div>
+    <div class="row">
+      <span class="badge" id="netBadge">CONECTANDO</span>
+      <button class="btn btn-gray" onclick="logout()">Salir</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="card row" style="justify-content:space-between">
+      <div><strong>Servidor:</strong> <span id="srvLabel" class="muted"></span></div>
+      <div class="row"><label style="margin:0">Caja activa</label><select id="cajaActiva" style="width:auto;min-width:180px"></select></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="showTab('cocina',this)">Cocina</button>
+      <button class="tab" onclick="showTab('caja',this)">Caja</button>
+      <button class="tab" onclick="showTab('mesas',this)">Mesas y QR</button>
+      <button class="tab" onclick="showTab('menu',this)">Menú</button>
+      <button class="tab" onclick="showTab('cajas',this)">Cajas</button>
+      <button class="tab" onclick="showTab('ajustes',this)">Ajustes</button>
+    </div>
+
+    <div id="tab-cocina" class="section active">
+      <div class="card row" style="justify-content:space-between"><strong>Pedidos (cocina)</strong><button class="btn btn-gray" onclick="loadPedidos()">Actualizar</button></div>
+      <div id="cocinaList"></div>
+    </div>
+
+    <div id="tab-caja" class="section">
+      <div class="card"><strong>Caja / Cobro</strong><p class="muted">Confirma pago, emite factura PDF y libera la mesa. Puedes tener varias cajas activas.</p></div>
+      <div id="cajaList"></div>
+    </div>
+
+    <div id="tab-mesas" class="section">
+      <div class="card">
+        <strong>URL base para QR</strong>
+        <p class="muted">Usa la URL del servidor (LAN o túnel). Ej: <code>http://192.168.1.50:5000/cliente</code> o <code>https://tu-tunel/cliente</code></p>
+        <input id="qrBase" placeholder="http://192.168.1.50:5000/cliente" />
+        <div class="row" style="margin-top:8px"><button class="btn btn-blue" onclick="saveQrBase()">Guardar URL QR</button></div>
+      </div>
+      <div class="card row"><input id="newMesaName" placeholder="Nueva mesa (Ej: Mesa 3)" style="flex:1" /><button class="btn" onclick="createMesa()">+ Crear mesa</button></div>
+      <div id="mesasGrid" class="qr-grid"></div>
+    </div>
+
+    <div id="tab-menu" class="section">
+      <div class="card">
+        <strong>Nuevo producto</strong>
+        <div class="grid2">
+          <div><label>Nombre</label><input id="pName" placeholder="Ej: Hamburguesa" /></div>
+          <div><label>Categoría</label><select id="pCat"></select></div>
+        </div>
+        <div class="grid2">
+          <div><label>Precio USD</label><input id="pPrice" type="number" step="0.01" /></div>
+          <div><label>Descripción</label><input id="pDesc" placeholder="Opcional" /></div>
+        </div>
+        <button class="btn" style="margin-top:10px" onclick="addProducto()">+ Agregar producto</button>
+        <div id="menuMsg" class="ok"></div>
+      </div>
+      <div class="card"><strong>Productos</strong><div id="menuList"></div></div>
+    </div>
+
+    <div id="tab-cajas" class="section">
+      <div class="card row"><input id="newCajaName" placeholder="Nueva caja (Ej: Caja Barra)" style="flex:1" /><button class="btn" onclick="createCaja()">+ Crear caja</button></div>
+      <div class="card"><strong>Cajas registradas</strong><div id="cajasList"></div></div>
+    </div>
+
+    <div id="tab-ajustes" class="section">
+      <div class="card">
+        <strong>Configuración</strong>
+        <div class="grid2">
+          <div><label>Nombre del negocio</label><input id="cfgName" /></div>
+          <div><label>Tasa Bs/$</label><input id="cfgRate" type="number" step="0.01" /></div>
+        </div>
+        <div class="grid2">
+          <div><label>Banco Pago Móvil</label><input id="cfgBanco" /></div>
+          <div><label>Teléfono Pago Móvil</label><input id="cfgTel" /></div>
+        </div>
+        <div class="grid2">
+          <div><label>Cédula / RIF</label><input id="cfgCi" /></div>
+          <div><label>PIN admin (local en este navegador)</label><input id="cfgPinLocal" type="password" /></div>
+        </div>
+        <button class="btn btn-green" style="margin-top:10px" onclick="saveConfig()">Guardar configuración</button>
+        <div id="cfgMsg" class="ok"></div>
+        <p class="muted" style="margin-top:8px">Nota: el PIN real del servidor se configura en <code>server/.env</code> (ADMIN_PIN). El PIN local se usa para autorizar acciones desde este panel.</p>
+      </div>
+      <div class="card">
+        <strong>Conexión / Túnel</strong>
+        <p class="muted">Para acceso por internet, crea un túnel al puerto 5000 y pega aquí la URL HTTPS. Para WiFi local (sin internet), usa la IP local de esta PC.</p>
+        <input id="cfgServer" placeholder="https://xxxxx.trycloudflare.com" />
+        <div class="row" style="margin-top:8px"><button class="btn btn-blue" onclick="saveServer()">Guardar servidor</button></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../shared/config.js"></script>
+  <script src="../shared/api.js"></script>
+  <script>
+    let cfg={}, productos=[], mesas=[], pedidos=[], cajas=[], categorias=[];
+    function $(id){return document.getElementById(id)}
+    function esc(s){ return String(s??'').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+    function money(n){return '$'+Number(n||0).toFixed(2)}
+
+    function showTab(name, btn){ document.querySelectorAll('.section').forEach(s=>s.classList.remove('active')); document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active')); $('tab-'+name).classList.add('active'); btn.classList.add('active'); }
+
+    async function doLogin(){
+      const pin = $('pin').value.trim();
+      const srv = $('serverUrl').value.trim();
+      if(srv) { localStorage.setItem('menuqr_server_url', srv.replace(/\/$/,'')); }
+      if(pin) API.setPin(pin);
+      try{
+        await API.health();
+        await fetch((localStorage.getItem('menuqr_server_url')||window.location.origin).replace(/\/$/,'') + '/api/admin/check', { headers: { 'X-Admin-Pin': API.getPin() } }).then(async r=>{ if(!r.ok){ const d=await r.json().catch(()=>({})); throw new Error(d.error||('HTTP '+r.status)); } });
+        $('login').style.display='none';
+        await bootstrap();
+      }catch(e){ $('loginErr').textContent = 'No se pudo conectar/autenticar: '+e.message; }
+    }
+    function logout(){ localStorage.removeItem('menuqr_admin_pin'); location.reload(); }
+
+    async function bootstrap(){
+      $('srvLabel').textContent = API.SERVER;
+      $('serverUrl').value = API.SERVER;
+      $('cfgServer').value = API.SERVER;
+      await reloadAll();
+      setInterval(tick, 4000);
+    }
+
+    async function reloadAll(){
+      try{
+        [cfg, categorias, productos, mesas, pedidos, cajas] = await Promise.all([
+          API.getConfig(), API.getCategorias(), API.getProductos(), API.getMesas(), API.getPedidos(), API.getCajas()
+        ]);
+        $('netBadge').textContent='EN LÍNEA'; $('netBadge').style.color='var(--green)';
+        renderAll();
+      }catch(e){
+        $('netBadge').textContent='SIN CONEXIÓN'; $('netBadge').style.color='var(--red)';
+        console.error(e);
+      }
+    }
+    async function tick(){ try{ pedidos = await API.getPedidos(); renderCocina(); renderCaja(); }catch(e){ $('netBadge').textContent='SIN CONEXIÓN'; $('netBadge').style.color='var(--red)'; } }
+
+    function renderAll(){
+      $('hdrBiz').textContent = cfg.biz_name || 'Panel';
+      $('cfgName').value = cfg.biz_name||''; $('cfgRate').value = cfg.rate||60; $('cfgBanco').value=cfg.pm_banco||''; $('cfgTel').value=cfg.pm_telefono||''; $('cfgCi').value=cfg.pm_ci||'';
+      $('cfgPinLocal').value = API.getPin();
+      const cfgPub = (window.MENUQR_CONFIG||{}).PUBLIC_CLIENT_URL || cfg.public_client_url || '';
+      const base = localStorage.getItem('menuqr_qr_base') || cfgPub || (API.SERVER + '/cliente');
+      $('qrBase').value = base;
+      window.__PUBLIC_SERVER_URL = (window.MENUQR_CONFIG||{}).SERVER_URL || cfg.public_server_url || '';
+      renderCajas(); renderCocina(); renderCaja(); renderMesas(); renderMenu();
+    }
+
+    function renderCajas(){
+      const sel=$('cajaActiva'); const prev=sel.value; sel.innerHTML='';
+      cajas.forEach(c=>{ const o=document.createElement('option'); o.value=c.id; o.textContent=c.nombre; sel.appendChild(o); });
+      if(prev) sel.value=prev;
+      const list=$('cajasList'); list.innerHTML = cajas.map(c=>`<div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)"><span>${esc(c.nombre)}</span><span class="muted">#${c.id}</span></div>`).join('') || '<p class="muted">No hay cajas.</p>';
+    }
+
+    function renderCocina(){
+      const box=$('cocinaList');
+      if(!pedidos.length){ box.innerHTML='<div class="card muted">No hay pedidos.</div>'; return; }
+      box.innerHTML = pedidos.map(o=>{
+        const items=(o.items||[]).map(i=>`• <strong>${i.qty}x</strong> ${esc(i.nombre)} <span class="muted">(${esc(i.diner_name||o.cliente_host||'')})</span>`).join('<br>');
+        return `<div class="card">
+          <div class="row" style="justify-content:space-between"><strong>#${String(o.numero_orden).padStart(3,'0')} · ${esc(o.mesa_nombre)} (${new Date(o.creado_en).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})})</strong><span class="pill ${esc((o.estado||'').split(' ')[0])}">${esc(o.estado)}</span></div>
+          <div style="margin:8px 0;font-size:.9rem;line-height:1.5">${items}${o.notas?`<div style="color:#eab308;margin-top:4px">Nota: ${esc(o.notas)}</div>`:''}</div>
+          <div class="row">
+            <button class="btn btn-yellow" onclick="setEstado(${o.id},'En cocina')">En cocina</button>
+            <button class="btn btn-green" onclick="setEstado(${o.id},'Listo')">Listo</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function renderCaja(){
+      const box=$('cajaList');
+      if(!pedidos.length){ box.innerHTML='<div class="card muted">No hay pedidos.</div>'; return; }
+      box.innerHTML = pedidos.map(o=>{
+        const pago = o.metodo_pago==='pago_movil'
+          ? `<div style="color:#38bdf8;font-size:.84rem">Pago Móvil · Ref: ${esc(o.ref_pago_movil||'-')} · Banco: ${esc(o.banco_pago_movil||'-')} · Tel: ${esc(o.tel_pago_movil||'-')}</div>`
+          : `<div style="color:#eab308;font-size:.84rem">Pago en caja (efectivo/punto)</div>`;
+        const facturaBtn = o.estado==='Pagado' ? `<a class="btn btn-blue" href="${API.facturaPdfUrl(o.id)}" target="_blank">Descargar factura PDF</a>` : '';
+        return `<div class="card">
+          <div class="row" style="justify-content:space-between"><strong>#${String(o.numero_orden).padStart(3,'0')} · ${esc(o.mesa_nombre)} - ${esc(o.cliente_host)}</strong><span class="pill ${esc((o.estado||'').split(' ')[0])}">${esc(o.estado)}</span></div>
+          ${pago}
+          <div style="font-weight:800;color:#22c55e;margin:6px 0">Total: ${money(o.total_usd)} (${Number(o.total_bs).toFixed(2)} Bs)</div>
+          <div class="row">
+            ${o.estado!=='Pagado'?`<button class="btn btn-green" onclick="pagar(${o.id})">Confirmar pago, emitir factura y liberar mesa</button>`:''}
+            ${facturaBtn}
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    async function setEstado(id, estado){ try{ await API.setEstadoPedido(id, estado); await loadPedidos(); }catch(e){ alert(e.message); } }
+    async function pagar(id){
+      const cajaId = $('cajaActiva').value || null;
+      if(!confirm('¿Confirmar pago y liberar la mesa?')) return;
+      try{ await API.pagarPedido(id, cajaId?Number(cajaId):null); await reloadAll(); window.open(API.facturaPdfUrl(id), '_blank'); }
+      catch(e){ alert(e.message); }
+    }
+
+    function renderMesas(){
+      const base = $('qrBase').value.trim() || (API.SERVER + '/cliente');
+      const box=$('mesasGrid'); box.innerHTML='';
+      mesas.forEach(m=>{
+        const serverUrl = window.__PUBLIC_SERVER_URL || '';
+        let url = base + '?mesa=' + encodeURIComponent(m.id) + '&t=' + encodeURIComponent(m.token_qr);
+        // si la web se abre en GitHub Pages, incluimos el servidor para cero configuraci?n
+        if (serverUrl && !/localhost|127\.0\.0\.1/.test(base)) {
+          url += '&server=' + encodeURIComponent(serverUrl);
+        }
+        const qr = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(url);
+        const el=document.createElement('div'); el.className='qr-card';
+        el.innerHTML = `<strong>${esc(m.nombre)}</strong><br><small class="muted">Estado: ${esc(m.estado)} ${m.host_nombre? '('+esc(m.host_nombre)+')':''}</small>
+          <img src="${qr}" alt="QR ${esc(m.nombre)}" />
+          <div class="muted" style="word-break:break-all;font-size:.7rem">${esc(url)}</div>
+          <div class="row" style="justify-content:center;margin-top:8px">
+            <button class="btn btn-gray" onclick="liberarMesa('${esc(m.id)}')">Liberar</button>
+            <button class="btn btn-red" onclick="eliminarMesa('${esc(m.id)}')">Eliminar</button>
+          </div>`;
+        box.appendChild(el);
+      });
+    }
+
+    async function createMesa(){ const nombre=$('newMesaName').value.trim(); if(!nombre) return; try{ await API.addMesa({nombre}); $('newMesaName').value=''; await reloadAll(); }catch(e){ alert(e.message);} }
+    async function liberarMesa(id){ try{ await API.liberarMesa(id); await reloadAll(); }catch(e){ alert(e.message);} }
+    async function eliminarMesa(id){ if(!confirm('¿Eliminar mesa?')) return; try{ await API.delMesa(id); await reloadAll(); }catch(e){ alert(e.message);} }
+    function saveQrBase(){ localStorage.setItem('menuqr_qr_base', $('qrBase').value.trim()); renderMesas(); }
+
+    function renderMenu(){
+      const sel=$('pCat'); const prev=sel.value; sel.innerHTML='';
+      categorias.forEach(c=>{ const o=document.createElement('option'); o.value=c.id; o.textContent=c.nombre; sel.appendChild(o); });
+      if(prev) sel.value=prev;
+      const box=$('menuList');
+      box.innerHTML = productos.map(p=>`
+        <div class="row" style="justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)">
+          <div><strong>${esc(p.nombre)}</strong><br><span class="muted">${esc(p.categoria_nombre||'')} · ${money(p.precio_usd)}</span></div>
+          <div class="row">
+            <button class="btn ${p.disponible?'btn-green':'btn-gray'}" onclick="toggleProd(${p.id}, ${p.disponible?0:1})">${p.disponible?'Activo':'Oculto'}</button>
+            <button class="btn btn-red" onclick="delProd(${p.id})">X</button>
+          </div>
+        </div>`).join('') || '<p class="muted">No hay productos.</p>';
+    }
+    async function addProducto(){
+      const nombre=$('pName').value.trim(); const precio=parseFloat($('pPrice').value);
+      const categoria_id = $('pCat').value || null; const descripcion=$('pDesc').value.trim();
+      if(!nombre || isNaN(precio)){ alert('Nombre y precio requeridos'); return; }
+      try{ await API.addProducto({nombre, precio_usd:precio, categoria_id, descripcion, disponible:true}); $('pName').value=''; $('pPrice').value=''; $('pDesc').value=''; await reloadAll(); $('menuMsg').textContent='Producto agregado.'; }catch(e){ alert(e.message); }
+    }
+    async function toggleProd(id, disponible){ try{ const p=productos.find(x=>x.id===id); await API.updateProducto(id, {...p, disponible:!!disponible}); await reloadAll(); }catch(e){ alert(e.message); } }
+    async function delProd(id){ if(!confirm('¿Eliminar producto?')) return; try{ await API.delProducto(id); await reloadAll(); }catch(e){ alert(e.message); } }
+
+    async function createCaja(){ const nombre=$('newCajaName').value.trim(); if(!nombre) return; try{ await API.addCaja({nombre}); $('newCajaName').value=''; await reloadAll(); }catch(e){ alert(e.message); } }
+
+    async function saveConfig(){
+      try{
+        await API.saveConfig({ biz_name:$('cfgName').value.trim(), rate:parseFloat($('cfgRate').value)||60, pm_banco:$('cfgBanco').value.trim(), pm_telefono:$('cfgTel').value.trim(), pm_ci:$('cfgCi').value.trim() });
+        const pin=$('cfgPinLocal').value.trim(); if(pin) API.setPin(pin);
+        $('cfgMsg').textContent='Guardado.'; await reloadAll();
+      }catch(e){ alert(e.message); }
+    }
+    function saveServer(){ const u=$('cfgServer').value.trim(); if(u) API.setServer(u); }
+
+    async function loadPedidos(){ try{ pedidos = await API.getPedidos(); renderCocina(); renderCaja(); }catch(e){ console.error(e); } }
+
+    // boot
+    $('serverUrl').value = API.SERVER;
+    if(API.getPin()){ $('login').style.display='none'; bootstrap(); }
+  </script>
+</body>
+</html>
